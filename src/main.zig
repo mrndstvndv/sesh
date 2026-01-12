@@ -22,8 +22,15 @@ pub fn main() !void {
                 .detached = true,
             });
             defer new_result.deinit();
+
+            var switch_res = try tmux.switchClient(allocator, "main");
+            defer switch_res.deinit();
         }
+
+        var attach_res = try termux.runShellForeground(allocator, "tmux attach");
+        defer attach_res.deinit();
     }
 
-    _ = try termux.openTerminal(allocator);
+    var terminal_result = try termux.openTerminal(allocator);
+    defer terminal_result.deinit();
 }
