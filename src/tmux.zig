@@ -71,7 +71,7 @@ pub fn run(allocator: Allocator, args: []const []const u8) !Result {
 }
 
 pub fn hasServer(allocator: Allocator) !bool {
-    const result = try run(allocator, &[_][]const u8{"list-sessions"});
+    var result = try run(allocator, &[_][]const u8{"list-sessions"});
     defer result.deinit();
 
     return result.success();
@@ -141,7 +141,7 @@ pub fn switchClient(allocator: Allocator, target: []const u8) !Result {
 }
 
 pub fn hasSession(allocator: Allocator, name: []const u8) !bool {
-    const result = try run(allocator, &[_][]const u8{ "has-session", "-t", name });
+    var result = try run(allocator, &[_][]const u8{ "has-session", "-t", name });
     defer result.deinit();
 
     return result.success();

@@ -15,20 +15,15 @@ pub fn main() !void {
     const stdout = stdout_writer.init();
     defer stdout.flush() catch {};
 
-    if (result.sessions) |sessions| {
-        for (sessions) |session| {
-            try stdout.print("{s}: {s}\n", .{ session.id, session.name });
+    if (!try tmux.hasServer(allocator)) {
+        if (!try tmux.hasSession(allocator, "main")) {
+            var new_result = try tmux.newSession(allocator, .{
+                .name = "main",
+                .detached = true,
+            });
+            defer new_result.deinit();
         }
-    } else {
-        var main_result = try tmux.newSession(allocator, .{
-            .name = "main",
-            .detached = true,
-        });
-        defer main_result.deinit();
-
-        var run_res = try termux.runShellBackground(allocator, "echo hi > ~/test.txt");
-        defer run_res.deinit();
-
-        try stdout.print("No tmux sessions found (stderr: {s})\n", .{result.result.stderr});
     }
+
+    _ = try termux.openTerminal(allocator);
 }
