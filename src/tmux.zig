@@ -42,25 +42,22 @@ pub const ListSessionsResult = struct {
 };
 
 pub fn run(allocator: Allocator, args: []const []const u8) !Result {
-    var argv_list = std.ArrayList([]const u8).init(allocator);
-    defer argv_list.deinit();
+    var argv_list: std.ArrayListUnmanaged([]const u8) = .{};
+    defer argv_list.deinit(allocator);
 
-    try argv_list.append("tmux");
-    try argv_list.appendSlice(args);
+    try argv_list.append(allocator, "tmux");
+    try argv_list.appendSlice(allocator, args);
 
     var child = std.process.Child.init(argv_list.items, allocator);
-    child.stdout_behavior = .pipe;
-    child.stderr_behavior = .pipe;
+    child.stdout_behavior = .Pipe;
+    child.stderr_behavior = .Pipe;
 
     try child.spawn();
 
-    const stdout_reader = child.stdout.?.reader();
-    const stderr_reader = child.stderr.?.reader();
-
-    const stdout_data = try stdout_reader.readAllAlloc(allocator, std.math.maxInt(usize));
+    const stdout_data = try child.stdout.?.readToEndAlloc(allocator, std.math.maxInt(usize));
     errdefer allocator.free(stdout_data);
 
-    const stderr_data = try stderr_reader.readAllAlloc(allocator, std.math.maxInt(usize));
+    const stderr_data = try child.stderr.?.readToEndAlloc(allocator, std.math.maxInt(usize));
     errdefer allocator.free(stderr_data);
 
     const term = try child.wait();
@@ -91,7 +88,7 @@ pub fn listSessions(allocator: Allocator) !ListSessionsResult {
     }
 
     var lines = std.mem.splitScalar(u8, result.stdout, '\n');
-    var sessions_list = std.ArrayList(Session).init(allocator);
+    var sessions_list: std.ArrayListUnmanaged(Session) = .{};
 
     while (lines.next()) |line| {
         if (line.len == 0) continue;
@@ -100,7 +97,7 @@ pub fn listSessions(allocator: Allocator) !ListSessionsResult {
         const id = parts.first();
         const name = parts.rest();
 
-        try sessions_list.append(Session{
+        try sessions_list.append(allocator, Session{
             .id = id,
             .name = name,
         });
@@ -108,32 +105,32 @@ pub fn listSessions(allocator: Allocator) !ListSessionsResult {
 
     return ListSessionsResult{
         .result = result,
-        .sessions = try sessions_list.toOwnedSlice(),
+        .sessions = try sessions_list.toOwnedSlice(allocator),
     };
 }
 
 pub fn newSession(allocator: Allocator, opts: NewSessionOpts) !Result {
-    var args = std.ArrayList([]const u8).init(allocator);
-    defer args.deinit();
+    var args: std.ArrayListUnmanaged([]const u8) = .{};
+    defer args.deinit(allocator);
 
-    try args.append("new-session");
+    try args.append(allocator, "new-session");
 
     if (opts.detached) {
-        try args.append("-d");
+        try args.append(allocator, "-d");
     }
 
     if (opts.name) |name| {
-        try args.append("-s");
-        try args.append(name);
+        try args.append(allocator, "-s");
+        try args.append(allocator, name);
     }
 
     if (opts.window_name) |window_name| {
-        try args.append("-n");
-        try args.append(window_name);
+        try args.append(allocator, "-n");
+        try args.append(allocator, window_name);
     }
 
     if (opts.command) |cmd| {
-        try args.append(cmd);
+        try args.append(allocator, cmd);
     }
 
     return run(allocator, args.items);
