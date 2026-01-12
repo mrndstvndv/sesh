@@ -1,0 +1,4 @@
+.direnv
+.dircache
+.zig-cache
+zig-out
