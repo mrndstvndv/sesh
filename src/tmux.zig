@@ -1,21 +1,8 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
+const cmd = @import("cmd.zig");
 
-pub const Result = struct {
-    stdout: []const u8,
-    stderr: []const u8,
-    exit_code: u8,
-    allocator: Allocator,
-
-    pub fn success(self: Result) bool {
-        return self.exit_code == 0;
-    }
-
-    pub fn deinit(self: *Result) void {
-        self.allocator.free(self.stdout);
-        self.allocator.free(self.stderr);
-    }
-};
+pub const Result = cmd.Result;
 
 pub const Session = struct {
     id: []const u8,
@@ -48,26 +35,7 @@ pub fn run(allocator: Allocator, args: []const []const u8) !Result {
     try argv_list.append(allocator, "tmux");
     try argv_list.appendSlice(allocator, args);
 
-    var child = std.process.Child.init(argv_list.items, allocator);
-    child.stdout_behavior = .Pipe;
-    child.stderr_behavior = .Pipe;
-
-    try child.spawn();
-
-    const stdout_data = try child.stdout.?.readToEndAlloc(allocator, std.math.maxInt(usize));
-    errdefer allocator.free(stdout_data);
-
-    const stderr_data = try child.stderr.?.readToEndAlloc(allocator, std.math.maxInt(usize));
-    errdefer allocator.free(stderr_data);
-
-    const term = try child.wait();
-
-    return Result{
-        .stdout = stdout_data,
-        .stderr = stderr_data,
-        .exit_code = @intCast(term.Exited),
-        .allocator = allocator,
-    };
+    return cmd.run(allocator, argv_list.items);
 }
 
 pub fn hasServer(allocator: Allocator) !bool {
@@ -129,8 +97,8 @@ pub fn newSession(allocator: Allocator, opts: NewSessionOpts) !Result {
         try args.append(allocator, window_name);
     }
 
-    if (opts.command) |cmd| {
-        try args.append(allocator, cmd);
+    if (opts.command) |c| {
+        try args.append(allocator, c);
     }
 
     return run(allocator, args.items);
