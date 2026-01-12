@@ -9,6 +9,11 @@ pub const Session = struct {
     name: []const u8,
 };
 
+pub const Client = struct {
+    pid: []const u8,
+    tty: []const u8,
+};
+
 pub const NewSessionOpts = struct {
     name: ?[]const u8 = null,
     window_name: ?[]const u8 = null,
@@ -23,6 +28,18 @@ pub const ListSessionsResult = struct {
     pub fn deinit(self: *ListSessionsResult, allocator: Allocator) void {
         if (self.sessions) |sessions| {
             allocator.free(sessions);
+        }
+        self.result.deinit();
+    }
+};
+
+pub const ListClientsResult = struct {
+    result: Result,
+    clients: ?[]Client,
+
+    pub fn deinit(self: *ListClientsResult, allocator: Allocator) void {
+        if (self.clients) |clients| {
+            allocator.free(clients);
         }
         self.result.deinit();
     }
@@ -113,4 +130,43 @@ pub fn hasSession(allocator: Allocator, name: []const u8) !bool {
     defer result.deinit();
 
     return result.success();
+}
+
+pub fn listClients(allocator: Allocator) !ListClientsResult {
+    const result = try run(allocator, &[_][]const u8{ "list-clients", "-F", "#{client_pid}:#{client_tty}" });
+
+    if (!result.success()) {
+        return ListClientsResult{
+            .result = result,
+            .clients = null,
+        };
+    }
+
+    var lines = std.mem.splitScalar(u8, result.stdout, '\n');
+    var clients_list: std.ArrayListUnmanaged(Client) = .{};
+
+    while (lines.next()) |line| {
+        if (line.len == 0) continue;
+
+        var parts = std.mem.splitScalar(u8, line, ':');
+        const pid = parts.first();
+        const tty = parts.rest();
+
+        try clients_list.append(allocator, Client{
+            .pid = pid,
+            .tty = tty,
+        });
+    }
+
+    return ListClientsResult{
+        .result = result,
+        .clients = try clients_list.toOwnedSlice(allocator),
+    };
+}
+
+pub fn hasClient(allocator: Allocator) !bool {
+    var result = try run(allocator, &[_][]const u8{"list-clients"});
+    defer result.deinit();
+
+    return result.success() and result.stdout.len > 0;
 }

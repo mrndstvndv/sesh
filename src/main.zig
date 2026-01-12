@@ -45,7 +45,7 @@ pub fn main() !void {
     var switch_res = try tmux.switchClient(allocator, session);
     defer switch_res.deinit();
 
-    if (!had_server) {
+    if (!had_server or !try tmux.hasClient(allocator)) {
         var attach_res = try termux.runShellForeground(allocator, "tmux attach");
         defer attach_res.deinit();
     } else {
