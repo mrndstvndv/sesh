@@ -8,6 +8,10 @@ pub fn main() !void {
     defer _ = gpa.deinit();
     const allocator = gpa.allocator();
 
+    var args = std.process.args();
+    _ = args.skip();
+    const session = args.next() orelse "main";
+
     var result = try sesh.tmux.listSessions(allocator);
     defer result.deinit(allocator);
 
@@ -16,16 +20,29 @@ pub fn main() !void {
     defer stdout.flush() catch {};
 
     if (!try tmux.hasServer(allocator)) {
-        if (!try tmux.hasSession(allocator, "main")) {
-            var new_result = try tmux.newSession(allocator, .{
-                .name = "main",
-                .detached = true,
-            });
-            defer new_result.deinit();
-
-            var switch_res = try tmux.switchClient(allocator, "main");
-            defer switch_res.deinit();
+        if (std.mem.eql(u8, session, "main")) {
+            if (!try tmux.hasSession(allocator, session)) {
+                var new_result = try tmux.newSession(allocator, .{
+                    .name = session,
+                    .detached = true,
+                });
+                defer new_result.deinit();
+            }
         }
+
+        if (std.mem.eql(u8, session, "alpine")) {
+            if (!try tmux.hasSession(allocator, session)) {
+                var new_result = try tmux.newSession(allocator, .{
+                    .name = session,
+                    .detached = true,
+                    .command = "sudo ./start.sh steven",
+                });
+                defer new_result.deinit();
+            }
+        }
+
+        var switch_res = try tmux.switchClient(allocator, session);
+        defer switch_res.deinit();
 
         var attach_res = try termux.runShellForeground(allocator, "tmux attach");
         defer attach_res.deinit();
