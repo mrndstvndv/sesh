@@ -42,6 +42,17 @@ pub fn main() !void {
         }
     }
 
+    if (std.mem.eql(u8, session, "proputer")) {
+        if (!try tmux.hasSession(allocator, session)) {
+            var new_result = try tmux.newSession(allocator, .{
+                .name = session,
+                .detached = true,
+                .command = "ssh steven@proputer.local",
+            });
+            defer new_result.deinit();
+        }
+    }
+
     var switch_res = try tmux.switchClient(allocator, session);
     defer switch_res.deinit();
 
