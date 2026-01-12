@@ -139,3 +139,10 @@ pub fn newSession(allocator: Allocator, opts: NewSessionOpts) !Result {
 pub fn switchClient(allocator: Allocator, target: []const u8) !Result {
     return run(allocator, &[_][]const u8{ "switch-client", "-t", target });
 }
+
+pub fn hasSession(allocator: Allocator, name: []const u8) !bool {
+    const result = try run(allocator, &[_][]const u8{ "has-session", "-t", name });
+    defer result.deinit();
+
+    return result.success();
+}
