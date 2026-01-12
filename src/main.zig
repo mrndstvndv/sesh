@@ -1,6 +1,7 @@
 const std = @import("std");
 const sesh = @import("sesh");
 const tmux = sesh.tmux;
+const termux = sesh.termux;
 
 pub fn main() !void {
     var gpa = std.heap.GeneralPurposeAllocator(.{}){};
@@ -24,6 +25,10 @@ pub fn main() !void {
             .detached = true,
         });
         defer main_result.deinit();
+
+        var run_res = try termux.runShellBackground(allocator, "echo hi > ~/test.txt");
+        defer run_res.deinit();
+
         try stdout.print("No tmux sessions found (stderr: {s})\n", .{result.result.stderr});
     }
 }

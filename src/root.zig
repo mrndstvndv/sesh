@@ -3,6 +3,7 @@
 const std = @import("std");
 
 pub const tmux = @import("tmux.zig");
+pub const termux = @import("termux.zig");
 
 pub const StdoutWriter = struct {
     buf: [4096]u8 = undefined,
